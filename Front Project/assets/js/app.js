@@ -45,6 +45,28 @@ const NAV_ITEMS = {
   ]
 };
 
+// تابع برای دریافت NAV_ITEMS بر اساس نقش کاربر با استفاده از RBAC
+function getNavItemsForRole(roleId) {
+  const permissions = ROLE_PERMISSIONS[roleId];
+  
+  // اگر دسترسی ستاره‌ای دارد (admin)
+  if (permissions && permissions.permissions.includes('*')) {
+    return NAV_ITEMS.admin;
+  }
+  
+  // نگاشت سطح دسترسی به NAV_ITEMS
+  const roleLevelMap = {
+    'management': 'management',
+    'execution_supervisor': 'execution',
+    'documents': 'documents',
+    'field_counter': 'execution',
+    'feeding': 'feeding'
+  };
+  
+  const level = permissions ? roleLevelMap[permissions.level] : 'admin';
+  return NAV_ITEMS[level] || NAV_ITEMS.admin;
+}
+
 const ICONS = {
   grid:`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>`,
   archive:`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="21 8 21 21 3 21 3 8"/><rect x="1" y="3" width="22" height="5"/><line x1="10" y1="12" x2="14" y2="12"/></svg>`,
@@ -63,7 +85,12 @@ function closeSidebar() { document.getElementById('sidebar').classList.add('tran
 // assets/js/app.js جایگزین کردن تابع رندر در فایل
 
 function renderSidebar(unit) {
-  const items = NAV_ITEMS[unit] || NAV_ITEMS.admin;
+  // دریافت نقش کاربر از appState.users
+  const currentUser = appState.users.find(u => u.username === appState.user?.username);
+  const roleId = currentUser?.roleId || 'R1';
+  
+  // استفاده از سیستم RBAC برای دریافت آیتم‌های ناوبری
+  const items = getNavItemsForRole(roleId);
   const nav = document.getElementById('sidebar-nav');
   
   nav.innerHTML = items.map(item => {
@@ -98,6 +125,25 @@ function switchTab(tabId) {
   
   const cc = document.getElementById('content-container');
   cc.classList.remove('fade-in'); void cc.offsetWidth; cc.classList.add('fade-in');
+  
+  // بررسی دسترسی به تب مورد نظر با استفاده از RBAC
+  const currentUser = appState.users.find(u => u.username === appState.user?.username);
+  const roleId = currentUser?.roleId || 'R1';
+  
+  if (!hasPermission(roleId, tabId, 'view')) {
+    cc.innerHTML = `<div class="text-center py-16">
+      <div class="w-20 h-20 mx-auto mb-4 rounded-full bg-rose-100 flex items-center justify-center">
+        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#e11d48" stroke-width="2">
+          <circle cx="12" cy="12" r="10"></circle>
+          <line x1="12" y1="8" x2="12" y2="12"></line>
+          <line x1="12" y1="16" x2="12.01" y2="16"></line>
+        </svg>
+      </div>
+      <h3 class="text-lg font-bold text-slate-700 mb-2">دسترسی غیرمجاز</h3>
+      <p class="text-sm text-slate-500">شما دسترسی لازم برای مشاهده این بخش را ندارید.</p>
+    </div>`;
+    return;
+  }
   
   const views = {dashboard:getDashboard,projects:getProjects,dispatch:getDispatch,users:getUsers,tasks:getTasks,labels:getLabels,docs:getDocs,feeding:getFeeding,settings:getSettings,field:getField};
   cc.innerHTML = (views[tabId]||(() => '<div class="text-center text-slate-400 py-16">در دست ساخت</div>'))();

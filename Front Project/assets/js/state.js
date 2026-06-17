@@ -15,6 +15,200 @@ const DISPATCH_COLUMNS = [
   { key: 'status', label: 'وضعیت فاز' }
 ];
 
+// ====== ROLE-BASED ACCESS CONTROL (RBAC) SYSTEM ======
+// تعریف کامل دسترسی‌ها برای هر نقش در سیستم
+const ROLE_PERMISSIONS = {
+  // ۱. مدیریت کل سیستم - دسترسی کامل به همه چیز
+  'R1': { // Admin
+    level: 'admin',
+    label: 'مدیریت کل سیستم',
+    permissions: ['*'], // دسترسی به همه
+    modules: {
+      dashboard: { view: true, edit: true, export: true },
+      projects: { view: true, create: true, edit: true, delete: true },
+      dispatch: { view: true, create: true, edit: true, delete: true, assign: true },
+      docs: { view: true, upload: true, edit: true, delete: true, approve: true },
+      users: { view: true, create: true, edit: true, delete: true, manageRoles: true },
+      tasks: { view: true, create: true, edit: true, delete: true, approve: true },
+      labels: { view: true, print: true, configure: true },
+      settings: { view: true, edit: true },
+      field: { view: true, edit: true }
+    },
+    visibleFields: {
+      records: ['all'], // مشاهده همه فیلدها
+      editableFields: ['all'] // ویرایش همه فیلدها
+    }
+  },
+  
+  // ۲. مدیر پروژه - دسترسی به پروژه‌های تخصیص یافته
+  'R2': { // Project Manager
+    level: 'management',
+    label: 'مدیر پروژه',
+    permissions: ['dashboard', 'projects', 'dispatch', 'docs', 'tasks', 'users'],
+    modules: {
+      dashboard: { view: true, edit: false, export: true },
+      projects: { view: true, create: false, edit: true, delete: false },
+      dispatch: { view: true, create: true, edit: true, delete: false, assign: true },
+      docs: { view: true, upload: false, edit: false, delete: false, approve: true },
+      users: { view: true, create: false, edit: false, delete: false, manageRoles: false },
+      tasks: { view: true, create: true, edit: true, delete: false, approve: true },
+      labels: { view: true, print: false, configure: false },
+      settings: { view: false, edit: false },
+      field: { view: true, edit: false }
+    },
+    visibleFields: {
+      records: ['all'],
+      editableFields: ['assignee', 'status', 'tag']
+    }
+  },
+  
+  // ۳. سرپرست اجرا - دسترسی به عملیات میدانی
+  'R3': { // Execution Supervisor
+    level: 'execution_supervisor',
+    label: 'سرپرست اجرا',
+    permissions: ['dashboard', 'field', 'labels', 'tasks'],
+    modules: {
+      dashboard: { view: true, edit: false, export: false },
+      projects: { view: true, create: false, edit: false, delete: false },
+      dispatch: { view: true, create: false, edit: false, delete: false, assign: false },
+      docs: { view: false, upload: false, edit: false, delete: false, approve: false },
+      users: { view: false, create: false, edit: false, delete: false, manageRoles: false },
+      tasks: { view: true, create: true, edit: true, delete: false, approve: true },
+      labels: { view: true, print: true, configure: false },
+      settings: { view: false, edit: false },
+      field: { view: true, edit: true, approve: true }
+    },
+    visibleFields: {
+      records: ['id', 'mesc', 'partNo', 'desc', 'category', 'loc', 'qty', 'unit', 'cond', 'remarks', 'tag', 'assignee', 'status'],
+      editableFields: ['loc', 'desc', 'qty', 'cond', 'remarks', 'status']
+    }
+  },
+  
+  // ۴. کارشناس مدارک - دسترسی به بخش مدارک
+  'R4': { // Documents Expert
+    level: 'documents',
+    label: 'کارشناس مدارک',
+    permissions: ['dashboard', 'docs', 'tasks'],
+    modules: {
+      dashboard: { view: true, edit: false, export: false },
+      projects: { view: false, create: false, edit: false, delete: false },
+      dispatch: { view: false, create: false, edit: false, delete: false, assign: false },
+      docs: { view: true, upload: true, edit: true, delete: false, approve: false },
+      users: { view: false, create: false, edit: false, delete: false, manageRoles: false },
+      tasks: { view: true, create: false, edit: true, delete: false, approve: false },
+      labels: { view: false, print: false, configure: false },
+      settings: { view: false, edit: false },
+      field: { view: false, edit: false }
+    },
+    visibleFields: {
+      records: ['id', 'mesc', 'partNo', 'desc', 'category', 'remarks', 'status'],
+      editableFields: ['remarks', 'category']
+    }
+  },
+  
+  // ۵. انباردار میدانی (شمارشگر) - دسترسی محدود به عملیات
+  'R5': { // Field Counter
+    level: 'field_counter',
+    label: 'انباردار میدانی',
+    permissions: ['dashboard', 'field', 'labels'],
+    modules: {
+      dashboard: { view: true, edit: false, export: false },
+      projects: { view: false, create: false, edit: false, delete: false },
+      dispatch: { view: false, create: false, edit: false, delete: false, assign: false },
+      docs: { view: false, upload: false, edit: false, delete: false, approve: false },
+      users: { view: false, create: false, edit: false, delete: false, manageRoles: false },
+      tasks: { view: true, create: false, edit: false, delete: false, approve: false },
+      labels: { view: true, print: false, configure: false },
+      settings: { view: false, edit: false },
+      field: { view: true, edit: true, scanQR: true, uploadPhoto: true }
+    },
+    visibleFields: {
+      records: ['id', 'mesc', 'desc', 'loc', 'qty', 'cond'],
+      editableFields: ['qty', 'cond', 'loc']
+    }
+  },
+  
+  // ۶. اپراتور تغذیه MT - دسترسی به بخش تزریق داده
+  'R6': { // MT Feed Operator
+    level: 'feeding',
+    label: 'اپراتور تغذیه MT',
+    permissions: ['dashboard', 'docs'],
+    modules: {
+      dashboard: { view: true, edit: false, export: false },
+      projects: { view: false, create: false, edit: false, delete: false },
+      dispatch: { view: false, create: false, edit: false, delete: false, assign: false },
+      docs: { view: true, upload: true, edit: true, delete: false, approve: false },
+      users: { view: false, create: false, edit: false, delete: false, manageRoles: false },
+      tasks: { view: false, create: false, edit: false, delete: false, approve: false },
+      labels: { view: false, print: false, configure: false },
+      settings: { view: false, edit: false },
+      field: { view: false, edit: false }
+    },
+    visibleFields: {
+      records: ['id', 'mesc', 'partNo', 'desc', 'category'],
+      editableFields: []
+    }
+  }
+};
+
+// تابع کمکی برای بررسی دسترسی
+function hasPermission(roleId, module, action = 'view') {
+  const permissions = ROLE_PERMISSIONS[roleId];
+  if (!permissions) return false;
+  
+  // اگر دسترسی ستاره‌ای دارد (admin)
+  if (permissions.permissions.includes('*')) return true;
+  
+  // بررسی دسترسی به ماژول
+  if (!permissions.modules[module]) return false;
+  
+  return permissions.modules[module][action] === true;
+}
+
+// تابع برای دریافت ماژول‌های قابل دسترس برای یک نقش
+function getAccessibleModules(roleId) {
+  const permissions = ROLE_PERMISSIONS[roleId];
+  if (!permissions) return [];
+  
+  if (permissions.permissions.includes('*')) {
+    return Object.keys(permissions.modules);
+  }
+  
+  return Object.entries(permissions.modules)
+    .filter(([_, config]) => config.view === true)
+    .map(([module, _]) => module);
+}
+
+// تابع برای دریافت فیلدهای قابل مشاهده برای یک نقش
+function getVisibleFields(roleId, context = 'records') {
+  const permissions = ROLE_PERMISSIONS[roleId];
+  if (!permissions) return [];
+  
+  const fields = permissions.visibleFields[context];
+  if (!fields) return [];
+  
+  if (fields.includes('all')) {
+    return DISPATCH_COLUMNS.map(col => col.key);
+  }
+  
+  return fields;
+}
+
+// تابع برای دریافت فیلدهای قابل ویرایش برای یک نقش
+function getEditableFields(roleId, context = 'records') {
+  const permissions = ROLE_PERMISSIONS[roleId];
+  if (!permissions) return [];
+  
+  const fields = permissions.editableFields[context];
+  if (!fields) return [];
+  
+  if (fields.includes('all')) {
+    return DISPATCH_COLUMNS.map(col => col.key);
+  }
+  
+  return fields;
+}
+
 // ====== STATE ======
 let appState = {
   user: null,

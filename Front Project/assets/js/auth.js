@@ -39,8 +39,19 @@ function handleLogin() {
     const account = usersDatabase[user];
 
     if (account && account.password === pass) {
+      // پیدا کردن کاربر کامل از appState.users برای دریافت roleId
+      const fullUser = appState.users.find(u => u.username === user);
+      const roleId = fullUser?.roleId || 'R1';
+      const roleInfo = ROLE_PERMISSIONS[roleId] || ROLE_PERMISSIONS['R1'];
+      
       const dept = account.role;
-      appState.user = { username: user, department: dept };
+      appState.user = { 
+        username: user, 
+        department: dept,
+        roleId: roleId,
+        roleLevel: roleInfo.level,
+        roleName: roleInfo.label
+      };
       appState.unit = dept;
       
       document.getElementById('login-screen').style.display = 'none';
@@ -48,18 +59,19 @@ function handleLogin() {
       document.getElementById('app-screen').classList.add('flex');
       
       document.getElementById('user-name-display').textContent = account.name;
-      document.getElementById('active-unit-badge').textContent = getDeptLabel(dept);
-      document.getElementById('user-role-display').textContent = getDeptLabel(dept);
+      document.getElementById('active-unit-badge').textContent = roleInfo.label;
+      document.getElementById('user-role-display').textContent = roleInfo.label;
       document.getElementById('user-avatar-display').textContent = account.avatar;
       document.getElementById('header-avatar-display').textContent = account.avatar;
       
       renderSidebar(dept);
       
-      const allowedItems = NAV_ITEMS[dept] || NAV_ITEMS.admin;
+      // استفاده از سیستم RBAC برای دریافت آیتم‌های ناوبری مجاز
+      const allowedItems = getNavItemsForRole(roleId);
       const defaultTab = allowedItems.some(item => item.id === 'dashboard') ? 'dashboard' : allowedItems[0].id;
       
       switchTab(defaultTab);
-      showToast('success', 'ورود موفق. خوش آمدید، ' + getDeptLabel(dept));
+      showToast('success', 'ورود موفق. خوش آمدید، ' + roleInfo.label);
     } else {
       alertBox.classList.remove('hidden');
       document.getElementById('login-alert-text').textContent = 'نام کاربری یا رمز عبور اشتباه است.';
@@ -74,6 +86,4 @@ function logout() {
   document.getElementById('login-alert').classList.add('hidden');
 }
 
-function getDeptLabel(d) {
-  return {admin:'مدیریت کل سیستم',management:'مدیر پروژه',execution:'واحد اجرایی',documents:'واحد مدارک',feeding:'واحد تغذیه MT'}[d]||d;
-}
+// حذف تابع getDeptLabel چون دیگر استفاده نمی‌شود (جایگزین با ROLE_PERMISSIONS)
